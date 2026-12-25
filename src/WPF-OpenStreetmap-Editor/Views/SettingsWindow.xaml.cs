@@ -27,7 +27,6 @@ public partial class SettingsWindow : Window {
     private bool _loadingProjectionFields;
     private bool _loadingThemes;
     private bool _loadingLanguages;
-    private bool _accepted;
     private static LocalizationService L => LocalizationService.Instance;
 
     public AppSettings ResultSettings { get; private set; }
@@ -68,18 +67,13 @@ public partial class SettingsWindow : Window {
                 _sources.FirstOrDefault();
             SourcesListBox.SelectedItem = selected;
         };
-        Closing += (_, _) => {
-            if (!_accepted) {
-                ThemeService.ApplyTheme(_originalThemeId);
-                L.ApplyLanguage(_originalLanguageId);
-            }
-        };
     }
 
     private void ThemeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) {
         if (_loadingThemes || ThemeComboBox.SelectedItem is not ThemeDefinition theme) return;
 
         _workingSettings.ThemeId = theme.Id;
+        ResultSettings.ThemeId = theme.Id;
         ThemeService.ApplyTheme(theme.Id);
         UpdateThemeDetails(theme);
     }
@@ -88,6 +82,7 @@ public partial class SettingsWindow : Window {
         if (_loadingLanguages || LanguageComboBox.SelectedItem is not LanguageOption language) return;
 
         _workingSettings.LanguageId = language.Id;
+        ResultSettings.LanguageId = language.Id;
         L.ApplyLanguage(language.Id);
         LoadLanguages(language.Id);
         if (ThemeComboBox.SelectedItem is ThemeDefinition theme) {
@@ -96,17 +91,9 @@ public partial class SettingsWindow : Window {
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) {
-        var result = ResultSettings.Clone();
-        result.ThemeId = _workingSettings.ThemeId;
-        result.LanguageId = _workingSettings.LanguageId;
-        if (result.ThemeId == ResultSettings.ThemeId && result.LanguageId == ResultSettings.LanguageId) {
-            DialogResult = false;
-            return;
-        }
-
-        ResultSettings = result;
-        _accepted = true;
-        DialogResult = true;
+        ResultSettings.ThemeId = _workingSettings.ThemeId;
+        ResultSettings.LanguageId = _workingSettings.LanguageId;
+        DialogResult = ResultSettings.ThemeId != _originalThemeId || ResultSettings.LanguageId != _originalLanguageId;
     }
 
     private void ImportProjectionComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) {
@@ -137,6 +124,7 @@ public partial class SettingsWindow : Window {
             LoadThemes(installed.Id);
             ThemeService.ApplyTheme(installed.Id);
             _workingSettings.ThemeId = installed.Id;
+            ResultSettings.ThemeId = installed.Id;
         } catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) {
             MessageBox.Show(ex.Message, L.GetString("Settings.ImportThemeErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -158,6 +146,7 @@ public partial class SettingsWindow : Window {
             LoadThemes(ThemeService.SystemThemeId);
             ThemeService.ApplyTheme(ThemeService.SystemThemeId);
             _workingSettings.ThemeId = ThemeService.SystemThemeId;
+            ResultSettings.ThemeId = ThemeService.SystemThemeId;
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) {
             MessageBox.Show(ex.Message, L.GetString("Settings.DeleteThemeErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -207,6 +196,7 @@ public partial class SettingsWindow : Window {
             LoadThemes(savedTheme.Id);
             ThemeService.ApplyTheme(savedTheme.Id);
             _workingSettings.ThemeId = savedTheme.Id;
+            ResultSettings.ThemeId = savedTheme.Id;
         } catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException) {
             MessageBox.Show(ex.Message, L.GetString("Settings.ThemeSaveErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -276,7 +266,6 @@ public partial class SettingsWindow : Window {
         AppSettingsService.EnsureDefaults(_workingSettings);
 
         ResultSettings = _workingSettings.Clone();
-        _accepted = true;
         DialogResult = true;
     }
 
@@ -421,16 +410,52 @@ public partial class SettingsWindow : Window {
         KeepBackupFileOnSaveCheckBox.IsChecked = _workingSettings.KeepBackupFileOnSave;
         NotifyOnEverySaveCheckBox.IsChecked = _workingSettings.NotifyOnEverySave;
         DebugModeCheckBox.IsChecked = _workingSettings.DebugMode;
+        UpdateDebugActionsVisibility();
     }
 
     private void DebugModeCheckBox_Changed(object sender, RoutedEventArgs e) {
-        WelcomePreviewButton.Visibility = DebugModeCheckBox.IsChecked == true
+        UpdateDebugActionsVisibility();
+    }
+
+    private void UpdateDebugActionsVisibility() {
+        if (DebugActionsPanel is null) {
+            return;
+        }
+
+        DebugActionsPanel.Visibility = DebugModeCheckBox.IsChecked == true
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
 
     private void WelcomePreviewButton_Click(object sender, RoutedEventArgs e) {
         var preview = new WelcomeWindow(_workingSettings.Clone(), persistSettings: false) { Owner = this };
+        preview.ShowDialog();
+    }
+
+    private void DebugRestReminderButton_Click(object sender, RoutedEventArgs e) {
+        App.ShowSystemNotification(
+            L.GetString("Notification.Rest.Title"),
+            L.GetString("Notification.Rest.Message"),
+            Owner as MainWindow);
+    }
+
+    private void DebugNewYearNotificationButton_Click(object sender, RoutedEventArgs e) {
+        App.ShowSystemNotification(
+            L.GetString("Notification.NewYear.Title"),
+            L.GetString("Notification.NewYear.Message"),
+            Owner as MainWindow);
+    }
+
+    private void ChristmasPreviewButton_Click(object sender, RoutedEventArgs e) {
+        PreviewSeasonalEvent(SeasonalEventKind.Christmas);
+    }
+
+    private void ChineseNewYearPreviewButton_Click(object sender, RoutedEventArgs e) {
+        PreviewSeasonalEvent(SeasonalEventKind.ChineseNewYear);
+    }
+
+    private void PreviewSeasonalEvent(SeasonalEventKind seasonalEvent) {
+        var preview = new WelcomeWindow(_workingSettings.Clone(), persistSettings: false, seasonalEvent: seasonalEvent) { Owner = this };
         preview.ShowDialog();
     }
 

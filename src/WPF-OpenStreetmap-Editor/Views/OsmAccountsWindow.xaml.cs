@@ -21,6 +21,7 @@ public partial class OsmAccountsWindow : Window {
 
     public OsmAccountsWindow(OsmAccountStore store) {
         InitializeComponent();
+        ThemeService.ApplyWindowTheme(this);
         _store = store;
         AuthenticationMethodComboBox.ItemsSource = AuthenticationMethods;
         AuthenticationMethodComboBox.DisplayMemberPath = nameof(AuthMethodOption.LocalizedDisplayName);

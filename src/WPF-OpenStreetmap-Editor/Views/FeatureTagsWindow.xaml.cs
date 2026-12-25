@@ -12,6 +12,7 @@ public partial class FeatureTagsWindow : Window {
 
     public FeatureTagsWindow(MapFeature feature) {
         InitializeComponent();
+        ThemeService.ApplyWindowTheme(this);
         _feature = feature;
         FeatureTextBlock.Text = L.Format("FeatureTags.FeatureFormat", feature.Id, feature.GeometryType);
         TagsTextBox.Text = FormatTags(feature.Attributes);

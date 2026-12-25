@@ -382,6 +382,11 @@ public static class AppSettingsService {
         }
     }
 
+    internal static bool HasAppearanceChanges(AppSettings baseline, AppSettings updated) {
+        return !string.Equals(baseline.ThemeId, updated.ThemeId, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(baseline.LanguageId, updated.LanguageId, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static void EnsureDefaults(AppSettings settings) {
         settings.PresetToolbarButtons ??= [];
         foreach (var button in settings.PresetToolbarButtons) {

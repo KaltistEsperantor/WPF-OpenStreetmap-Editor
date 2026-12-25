@@ -78,6 +78,7 @@ public partial class RelationEditorWindow : Window {
         IReadOnlyList<MapFeature>? selection = null,
         Func<OsmRelation, CancellationToken, Task<OsmRelationMemberDownloadResult>>? downloadMissingMembers = null) {
         InitializeComponent();
+        ThemeService.ApplyWindowTheme(this);
         Closed += (_, _) => _downloadCancellation?.Cancel();
         _document = document;
         _selection = selection ?? [];

@@ -12,6 +12,9 @@ public static class ThemeService {
     public const string SystemThemeId = "system";
     public const string LightThemeId = "light";
     public const string DarkThemeId = "dark";
+    internal const string ChineseNewYearPanelBrushKey = "Theme.SeasonalChineseNewYearPanelBrush";
+    internal const string ChineseNewYearTextBrushKey = "Theme.SeasonalChineseNewYearTextBrush";
+    internal const string ChineseNewYearAccentBrushKey = "Theme.SeasonalChineseNewYearAccentBrush";
 
     private const int DwmUseImmersiveDarkMode = 20;
     private static bool _isInitialized;
@@ -127,6 +130,10 @@ public static class ThemeService {
         SetBrush(resources, "Theme.SelectionTextBrush", colors.SelectionText);
         SetBrush(resources, "Theme.MapBackgroundBrush", colors.MapBackground);
         SetBrush(resources, "Theme.ErrorBrush", colors.Error);
+        var chineseNewYearPalette = GetChineseNewYearPalette(theme.BaseTheme);
+        SetBrush(resources, ChineseNewYearPanelBrushKey, chineseNewYearPalette.Panel);
+        SetBrush(resources, ChineseNewYearTextBrushKey, chineseNewYearPalette.Text);
+        SetBrush(resources, ChineseNewYearAccentBrushKey, chineseNewYearPalette.Accent);
         SetBrush(resources, "Theme.ImageOverlayBrush", "#A0000000");
         SetBrush(resources, "Theme.ImageOverlayTextBrush", "#FFFFFF");
     }
@@ -145,10 +152,21 @@ public static class ThemeService {
         resources["Theme.SelectionTextBrush"] = SystemColors.HighlightTextBrush;
         resources["Theme.MapBackgroundBrush"] = SystemColors.ControlBrush;
         resources["Theme.ErrorBrush"] = SystemColors.WindowTextBrush;
+        resources[ChineseNewYearPanelBrushKey] = SystemColors.HighlightBrush;
+        resources[ChineseNewYearTextBrushKey] = SystemColors.HighlightTextBrush;
+        resources[ChineseNewYearAccentBrushKey] = SystemColors.HighlightBrush;
         resources["Theme.ImageOverlayBrush"] = SystemColors.WindowBrush;
         resources["Theme.ImageOverlayTextBrush"] = SystemColors.WindowTextBrush;
         resources["Theme.WindowBackgroundBrush"] = SystemColors.WindowBrush;
         ApplyHighContrastMapStyle(resources);
+    }
+
+    // Light panel #C42B1C keeps >5.5:1 contrast with white text; dark panel #8B1E1E keeps >9:1,
+    // while the lighter accent stays clearly visible against the dark window background.
+    internal static (string Panel, string Text, string Accent) GetChineseNewYearPalette(string baseTheme) {
+        return string.Equals(baseTheme, "dark", StringComparison.OrdinalIgnoreCase)
+            ? ("#8B1E1E", "#FFFFFF", "#FF8A80")
+            : ("#C42B1C", "#FFFFFF", "#C42B1C");
     }
 
     private static void ApplyMapStyle(ResourceDictionary resources, ThemeMapStyle? mapStyle, string baseTheme) {

@@ -34,6 +34,7 @@ public partial class OsmUploadWindow : Window {
         MapDocument? document = null,
         BetterIdAiClient? aiClient = null) {
         InitializeComponent();
+        ThemeService.ApplyWindowTheme(this);
         _preview = preview;
         _previewFactory = previewFactory;
         _metadataUpdater = metadataUpdater;

@@ -409,14 +409,32 @@
                                TextWrapping="Wrap"
                                Text="{services:Loc Settings.DebugModeHelp}"
                                Margin="0,0,0,10" />
-                    <Button x:Name="WelcomePreviewButton"
-                            Grid.Row="26"
-                            Grid.Column="1"
-                            Content="{services:Loc Settings.PreviewWelcome}"
-                            Click="WelcomePreviewButton_Click"
-                            HorizontalAlignment="Left"
-                            Margin="0,0,0,10"
-                            Visibility="Collapsed" />
+                    <WrapPanel x:Name="DebugActionsPanel"
+                               Grid.Row="26"
+                               Grid.Column="1"
+                               Margin="0,0,0,2"
+                               Visibility="Collapsed">
+                        <Button x:Name="WelcomePreviewButton"
+                                Content="{services:Loc Settings.PreviewWelcome}"
+                                Click="WelcomePreviewButton_Click"
+                                Margin="0,0,8,8" />
+                        <Button x:Name="DebugRestReminderButton"
+                                Content="{services:Loc Settings.DebugRestReminder}"
+                                Click="DebugRestReminderButton_Click"
+                                Margin="0,0,8,8" />
+                        <Button x:Name="DebugNewYearNotificationButton"
+                                Content="{services:Loc Settings.DebugNewYearNotification}"
+                                Click="DebugNewYearNotificationButton_Click"
+                                Margin="0,0,8,8" />
+                        <Button x:Name="ChristmasPreviewButton"
+                                Content="{services:Loc Settings.PreviewChristmas}"
+                                Click="ChristmasPreviewButton_Click"
+                                Margin="0,0,8,8" />
+                        <Button x:Name="ChineseNewYearPreviewButton"
+                                Content="{services:Loc Settings.PreviewChineseNewYear}"
+                                Click="ChineseNewYearPreviewButton_Click"
+                                Margin="0,0,8,8" />
+                    </WrapPanel>
                 </Grid>
                 </ScrollViewer>
             </TabItem>

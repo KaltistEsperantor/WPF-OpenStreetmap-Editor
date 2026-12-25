@@ -90,6 +90,7 @@
             </MenuItem>
             <MenuItem x:Name="ToolsMenuItem" Header="{services:Loc Main.Menu.Tools}">
                 <MenuItem Header="{services:Loc Main.Menu.PenTool}" InputGestureText="B" Click="PenTool_Click" />
+                <MenuItem Header="{services:Loc Main.Menu.BuildingTool}" Click="BuildingTool_Click" />
                 <MenuItem Header="{services:Loc Main.Mode.Extrude}" InputGestureText="E" Click="ExtrudeTool_Click" />
                 <MenuItem Header="{services:Loc Main.Menu.Topology}">
                     <MenuItem Header="{services:Loc Main.Topology.Reverse}" Click="ReverseSelectedLine_Click" />
@@ -203,6 +204,7 @@
                        Foreground="{DynamicResource Theme.MutedTextBrush}" />
             <TextBlock x:Name="EditorModeTextBlock"
                        Grid.Column="2"
+                       Margin="10,0"
                        VerticalAlignment="Center"
                        Text="{Binding EditorModeStatus}"
                        Foreground="{DynamicResource Theme.MutedTextBrush}" />
@@ -233,6 +235,9 @@
                 </Button>
                 <Button x:Name="PenToolButton" Width="44" Height="44" Margin="2" Padding="0" Click="PenTool_Click" ToolTip="{services:Loc Main.Tooltip.Pen}" AutomationProperties.Name="{services:Loc Main.Tooltip.Pen}">
                     <iconPacks:PackIconLucide Kind="PenTool" Width="21" Height="21" />
+                </Button>
+                <Button x:Name="BuildingToolButton" Width="44" Height="44" Margin="2" Padding="0" Click="BuildingTool_Click" ToolTip="{services:Loc Main.Tooltip.Building}" AutomationProperties.Name="{services:Loc Main.Tooltip.Building}">
+                    <iconPacks:PackIconLucide Kind="Building2" Width="21" Height="21" />
                 </Button>
                 <Button x:Name="MagicWandToolButton" Width="44" Height="44" Margin="2" Padding="0" Click="MagicWandTool_Click" ToolTip="{services:Loc Main.Tooltip.MagicWand}" AutomationProperties.Name="{services:Loc Main.Tooltip.MagicWand}">
                     <iconPacks:PackIconLucide Kind="WandSparkles" Width="21" Height="21" />
@@ -300,6 +305,7 @@
                                                      IsHitTestVisible="False" />
                         <controls:DrawPreviewElement x:Name="DrawPreviewLayer" />
                         <controls:PenPreviewElement x:Name="PenPreviewLayer" />
+                        <controls:BuildingPreviewElement x:Name="BuildingPreviewLayer" />
                         <controls:ReferenceImageAdorner x:Name="ReferenceImageAdornerLayer" />
                         <Canvas x:Name="InteractionOverlay" IsHitTestVisible="False">
                             <Border x:Name="SelectionRectangle"

@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:iconPacks="clr-namespace:MahApps.Metro.IconPacks;assembly=MahApps.Metro.IconPacks.Lucide"
         xmlns:services="clr-namespace:WPF_OpenStreetmap_Editor.Services"
+        xmlns:controls="clr-namespace:WPF_OpenStreetmap_Editor.Controls"
         Title="{services:Loc Welcome.Title}"
         Width="760"
         Height="500"
@@ -28,6 +29,10 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+
+            <controls:SeasonalAnimationLayer x:Name="SeasonalAnimationLayer"
+                                             Grid.RowSpan="6"
+                                             IsHitTestVisible="False" />
 
             <Grid Grid.Row="0">
                 <Grid.ColumnDefinitions>
@@ -87,6 +92,37 @@
                               Unchecked="ThirdPartyIconsCheckBox_Changed" />
                 </Border>
             </Expander>
+
+            <Border x:Name="SeasonalPanel"
+                    Grid.Row="4"
+                    Margin="0,14,0,0"
+                    Padding="12"
+                    VerticalAlignment="Top"
+                    Background="{DynamicResource Theme.SelectionBrush}"
+                    BorderBrush="{DynamicResource Theme.BorderBrush}"
+                    BorderThickness="1"
+                    Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <iconPacks:PackIconLucide x:Name="SeasonalPanelIcon"
+                                              Width="34"
+                                              Height="34"
+                                              Margin="0,0,12,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Theme.SelectionTextBrush}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="SeasonalPanelTitle"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Theme.SelectionTextBrush}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock x:Name="SeasonalPanelMessage"
+                                   Margin="0,4,0,0"
+                                   Foreground="{DynamicResource Theme.SelectionTextBrush}"
+                                   TextWrapping="Wrap"
+                                   LineHeight="18" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
 
             <Grid Grid.Row="5" Margin="0,18,0,0">
                 <Grid.ColumnDefinitions>

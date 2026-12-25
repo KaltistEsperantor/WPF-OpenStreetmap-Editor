@@ -67,6 +67,7 @@ public partial class MainWindow : Window {
             _segmentExtrude = null;
             _keyboardEditCommand = "";
             ResetPenPath();
+            ResetBuildingTool();
             EndQuickSelectStroke(hideBrush: true);
             Editor.ReplaceDocument(value);
             SynchronizeActiveDataLayer();
@@ -1317,9 +1318,11 @@ public partial class MainWindow : Window {
 
     private void ShowSettings(Views.SettingsSection initialSection) {
         var win = new Views.SettingsWindow(_settings, initialSection) { Owner = this };
-        if (win.ShowDialog() != true) return;
+        var accepted = win.ShowDialog() == true;
 
         var settings = win.ResultSettings;
+        if (!accepted && !AppSettingsService.HasAppearanceChanges(_settings, settings)) return;
+
         AppSettingsService.EnsureDefaults(settings);
         if (!_settingsWriter.Save(settings, this)) {
             ThemeService.ApplyTheme(_settings.ThemeId);
@@ -2003,6 +2006,8 @@ public partial class MainWindow : Window {
             e.Handled = true;
         } else if (modifiers == ModifierKeys.None && e.Key == Key.Back && _editorMode == EditorMode.Pen && RemoveLastPenAnchor()) {
             e.Handled = true;
+        } else if (modifiers == ModifierKeys.None && e.Key == Key.Back && _editorMode == EditorMode.BuildBuilding && RemoveLastBuildingCorner()) {
+            e.Handled = true;
         } else if (modifiers == ModifierKeys.None && HandleKeyboardEditCommandKey(e)) {
             e.Handled = true;
         } else if (modifiers == ModifierKeys.None && e.Key == Key.S) {
@@ -2184,6 +2189,10 @@ public partial class MainWindow : Window {
             FinishPenPath();
             return true;
         }
+        if (_editorMode == EditorMode.BuildBuilding) {
+            FinishBuildingRectangle();
+            return true;
+        }
 
         return false;
     }
@@ -2351,6 +2360,11 @@ public partial class MainWindow : Window {
             e.Handled = true;
             return;
         }
+        if (_editorMode == EditorMode.BuildBuilding) {
+            HandleBuildingMouseDown(position, e.ClickCount);
+            e.Handled = true;
+            return;
+        }
         if (_editorMode == EditorMode.MagicWand) {
             SelectSimilarAt(position, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift), contiguous: !Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
             e.Handled = true;
@@ -2465,6 +2479,9 @@ public partial class MainWindow : Window {
                     break;
                 case EditorMode.Pen:
                     UpdatePenHover(pointerPosition, e.LeftButton == MouseButtonState.Pressed);
+                    break;
+                case EditorMode.BuildBuilding:
+                    UpdateBuildingHover(pointerPosition);
                     break;
                 case EditorMode.QuickSelect:
                     UpdateQuickSelectStroke(pointerPosition);
@@ -3078,6 +3095,9 @@ public partial class MainWindow : Window {
             FinishPenPath();
             ClearPenHover();
         }
+        if (_editorMode == EditorMode.BuildBuilding && mode != EditorMode.BuildBuilding) {
+            ResetBuildingTool();
+        }
         if (_editorMode == EditorMode.QuickSelect && mode != EditorMode.QuickSelect) EndQuickSelectStroke(hideBrush: true);
         _editorMode = mode;
         PanToolButton.ClearValue(Control.BackgroundProperty);
@@ -3086,6 +3106,7 @@ public partial class MainWindow : Window {
         DrawLineToolButton.ClearValue(Control.BackgroundProperty);
         ExtrudeToolButton.ClearValue(Control.BackgroundProperty);
         PenToolButton.ClearValue(Control.BackgroundProperty);
+        BuildingToolButton.ClearValue(Control.BackgroundProperty);
         MagicWandToolButton.ClearValue(Control.BackgroundProperty);
         QuickSelectToolButton.ClearValue(Control.BackgroundProperty);
         var activeButton = mode switch {
@@ -3098,6 +3119,7 @@ public partial class MainWindow : Window {
             EditorMode.VertexMove => SelectToolButton,
             EditorMode.Extrude => ExtrudeToolButton,
             EditorMode.Pen => PenToolButton,
+            EditorMode.BuildBuilding => BuildingToolButton,
             EditorMode.MagicWand => MagicWandToolButton,
             EditorMode.QuickSelect => QuickSelectToolButton,
             _ => SelectToolButton
@@ -3113,6 +3135,7 @@ public partial class MainWindow : Window {
             EditorMode.VertexMove => L.GetString("Main.Mode.Move"),
             EditorMode.Extrude => L.GetString("Main.Mode.Extrude"),
             EditorMode.Pen => L.GetString("Main.Mode.Pen"),
+            EditorMode.BuildBuilding => L.GetString("Main.Mode.BuildBuilding"),
             EditorMode.MagicWand => L.GetString("Main.Mode.MagicWand"),
             EditorMode.QuickSelect => L.GetString("Main.Mode.QuickSelect"),
             _ => ""
@@ -3131,6 +3154,7 @@ public partial class MainWindow : Window {
             EditorMode.VertexMove => Cursors.SizeAll,
             EditorMode.Extrude => Cursors.SizeAll,
             EditorMode.Pen => Cursors.Pen,
+            EditorMode.BuildBuilding => Cursors.Cross,
             EditorMode.MagicWand => Cursors.Cross,
             EditorMode.QuickSelect => Cursors.Cross,
             _ => Cursors.Arrow
@@ -3206,6 +3230,7 @@ public partial class MainWindow : Window {
     private void ClearMapHover() {
         ClearDrawHover();
         ClearPenHover();
+        ClearBuildingHover();
         if (_hoveredFeature is null && _hoveredVertex is null) return;
 
         _hoveredFeature = null;
@@ -4274,6 +4299,10 @@ public partial class MainWindow : Window {
             CancelPenPath();
             return;
         }
+        if (_editorMode == EditorMode.BuildBuilding && _buildingFirstCorner is not null) {
+            CancelBuildingRectangle();
+            return;
+        }
 
         if (!Editor.Undo()) return;
         PruneSelectionToDocument();
@@ -4588,6 +4617,7 @@ public partial class MainWindow : Window {
             _hoveredVertex);
         UpdateDrawPreviewLayer();
         UpdatePenPreviewLayer();
+        UpdateBuildingPreviewLayer();
     }
 
     private MapImageLayer? GetVectorDataLayer() {
@@ -4708,6 +4738,7 @@ public partial class MainWindow : Window {
             UpdateVectorLayer();
         }
         CancelPenPath();
+        CancelBuildingRectangle();
         SetEditorMode(EditorMode.Select);
     }
 
@@ -4935,18 +4966,45 @@ public partial class MainWindow : Window {
         }
     }
 
+    internal void ShowAppNotification(string title, string message, bool isError = false, TimeSpan? duration = null) {
+        ShowNotificationToast(title, message, isError, duration);
+    }
+
     private void ShowUploadNotification(string message, bool isError, TimeSpan? duration = null) {
+        ShowNotificationToast(null, message, isError, duration);
+    }
+
+    private void ShowNotificationToast(string? title, string message, bool isError, TimeSpan? duration) {
         if (_uploadNotifications.Count >= MaxUploadNotifications) {
             RemoveUploadNotification(_uploadNotifications[0]);
         }
 
         var foreground = (Brush)FindResource(isError ? "Theme.ErrorBrush" : "Theme.TextBrush");
         var borderBrush = (Brush)FindResource(isError ? "Theme.ErrorBrush" : "Theme.AccentBrush");
-        var text = new TextBlock {
-            Text = message,
-            Foreground = foreground,
-            TextWrapping = TextWrapping.Wrap
-        };
+        UIElement content;
+        if (string.IsNullOrWhiteSpace(title)) {
+            content = new TextBlock {
+                Text = message,
+                Foreground = foreground,
+                TextWrapping = TextWrapping.Wrap
+            };
+        } else {
+            var contentPanel = new StackPanel();
+            contentPanel.Children.Add(new TextBlock {
+                Text = title,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = foreground,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 3)
+            });
+            contentPanel.Children.Add(new TextBlock {
+                Text = message,
+                Foreground = foreground,
+                TextWrapping = TextWrapping.Wrap
+            });
+            content = contentPanel;
+        }
+
         var border = new Border {
             MaxWidth = 620,
             MaxHeight = 160,
@@ -4960,7 +5018,7 @@ public partial class MainWindow : Window {
                 MaxHeight = 140,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = text
+                Content = content
             }
         };
         AutomationProperties.SetLiveSetting(border, AutomationLiveSetting.Polite);
@@ -5321,6 +5379,7 @@ public partial class MainWindow : Window {
         VertexMove,
         Extrude,
         Pen,
+        BuildBuilding,
         MagicWand,
         QuickSelect
     }

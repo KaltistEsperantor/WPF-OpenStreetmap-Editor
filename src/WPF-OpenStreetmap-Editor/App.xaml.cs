@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using WPF_OpenStreetmap_Editor.Plugins;
 using WPF_OpenStreetmap_Editor.Services;
 using WPF_OpenStreetmap_Editor.Views;
@@ -11,9 +12,28 @@ namespace WPF_OpenStreetmap_Editor;
 
 public partial class App : Application {
     private static readonly TimeSpan MinimumSplashDuration = TimeSpan.FromMilliseconds(1200);
+    private static readonly TimeSpan RestReminderCheckInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan AppNotificationFallbackDuration = TimeSpan.FromSeconds(12);
     private readonly PluginHost _pluginHost = new();
+    private readonly NotificationDispatcher _notifications = new(
+        new WindowsSystemNotificationService(),
+        ex => Logger.Error("Failed to show system notification", ex));
+    private RestReminderService? _restReminderService;
+    private DispatcherTimer? _restReminderTimer;
 
     public static IReadOnlyList<string> StartupArguments { get; private set; } = [];
+
+    public static bool ShowSystemNotification(string title, string message, MainWindow? fallbackWindow = null) {
+        Action? fallback = fallbackWindow is null
+            ? null
+            : () => fallbackWindow.ShowAppNotification(title, message, duration: AppNotificationFallbackDuration);
+        if (Current is App app) {
+            return app._notifications.Notify(title, message, fallback);
+        }
+
+        fallback?.Invoke();
+        return false;
+    }
 
     public static void SetStartupArguments(IEnumerable<string> args) {
         StartupArguments = args.ToArray();
@@ -21,6 +41,7 @@ public partial class App : Application {
 
     protected override async void OnStartup(StartupEventArgs e) {
         base.OnStartup(e);
+        var appStartedAt = DateTime.Now;
 
         var settingsPath = AppPaths.ResolveReadPath(AppPaths.SettingsFile, AppPaths.LegacySettingsFile);
         var isFirstLaunch = !File.Exists(settingsPath);
@@ -67,9 +88,20 @@ public partial class App : Application {
         mainWindow.Show();
         splash.Close();
 
+        StartRestReminder(mainWindow, appStartedAt);
+
+        var now = DateTime.Now;
+        if (SeasonalEventService.IsNewYearDay(now)) {
+            ShowSystemNotification(
+                LocalizationService.Instance.GetString("Notification.NewYear.Title"),
+                LocalizationService.Instance.GetString("Notification.NewYear.Message"),
+                mainWindow);
+        }
+
+        var seasonalEvent = SeasonalEventService.GetActiveEvent(now);
         var startupChoice = WelcomeAction.EditNow;
-        if (isFirstLaunch) {
-            var welcome = new WelcomeWindow(settings) { Owner = mainWindow };
+        if (isFirstLaunch || seasonalEvent != SeasonalEventKind.None) {
+            var welcome = new WelcomeWindow(settings, seasonalEvent: seasonalEvent) { Owner = mainWindow };
             welcome.ShowDialog();
             startupChoice = welcome.SelectedAction;
         }
@@ -79,7 +111,30 @@ public partial class App : Application {
         }
     }
 
+    private void StartRestReminder(MainWindow mainWindow, DateTime appStartedAt) {
+        _restReminderService = new RestReminderService(appStartedAt);
+        _restReminderTimer = new DispatcherTimer {
+            Interval = RestReminderCheckInterval
+        };
+        _restReminderTimer.Tick += (_, _) => {
+            if (_restReminderService?.TryConsumeReminder(DateTime.Now) != true) {
+                return;
+            }
+
+            _restReminderTimer?.Stop();
+            ShowSystemNotification(
+                LocalizationService.Instance.GetString("Notification.Rest.Title"),
+                LocalizationService.Instance.GetString("Notification.Rest.Message"),
+                mainWindow);
+        };
+        _restReminderTimer.Start();
+    }
+
     protected override void OnExit(ExitEventArgs e) {
+        _restReminderTimer?.Stop();
+        _restReminderTimer = null;
+        _restReminderService = null;
+        _notifications.Dispose();
         ThemeService.Shutdown();
 
         try {

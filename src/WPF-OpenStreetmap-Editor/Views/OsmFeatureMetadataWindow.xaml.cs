@@ -18,6 +18,7 @@ public partial class OsmFeatureMetadataWindow : Window {
 
     public OsmFeatureMetadataWindow(MapFeature feature) {
         InitializeComponent();
+        ThemeService.ApplyWindowTheme(this);
         _feature = feature;
         Metadata = feature.Osm?.Clone();
         PrimitiveTypeComboBox.ItemsSource = PrimitiveTypes;

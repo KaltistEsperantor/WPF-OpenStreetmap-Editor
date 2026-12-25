@@ -42,6 +42,20 @@ public class StartupDiagnosticsServiceTests {
     }
 
     [Fact]
+    public async Task ProbeTileSourceAsync_SkippedDetailUsesLocalizedText() {
+        var handler = new ProbeHandler(HttpStatusCode.OK, "image/png");
+        using var http = new HttpClient(handler);
+        using var diagnostics = new StartupDiagnosticsService(new AppSettings { TileSources = [] }, http);
+        var source = new TileSourcePreset { Name = "Empty", Source = "" };
+
+        var result = await diagnostics.ProbeTileSourceAsync(source);
+
+        Assert.Equal(StartupCheckState.Skipped, result.State);
+        Assert.Equal(LocalizationService.Instance.GetString("Startup.Step.Tiles.EmptyUrl"), result.Detail);
+        Assert.NotEqual("Startup.Step.Tiles.EmptyUrl", result.Detail);
+    }
+
+    [Fact]
     public async Task ProbeTileSourceAsync_SkipsSourceWithoutRequiredToken() {
         var handler = new ProbeHandler(HttpStatusCode.OK, "image/png");
         using var http = new HttpClient(handler);

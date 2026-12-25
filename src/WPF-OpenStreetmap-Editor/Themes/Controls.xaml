@@ -14,6 +14,9 @@
     <SolidColorBrush x:Key="Theme.SelectionTextBrush" Color="#171A1F" />
     <SolidColorBrush x:Key="Theme.MapBackgroundBrush" Color="#D8DEE6" />
     <SolidColorBrush x:Key="Theme.ErrorBrush" Color="#C42B1C" />
+    <SolidColorBrush x:Key="Theme.SeasonalChineseNewYearPanelBrush" Color="#C42B1C" />
+    <SolidColorBrush x:Key="Theme.SeasonalChineseNewYearTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Theme.SeasonalChineseNewYearAccentBrush" Color="#C42B1C" />
     <SolidColorBrush x:Key="Theme.ImageOverlayBrush" Color="#A0000000" />
     <SolidColorBrush x:Key="Theme.ImageOverlayTextBrush" Color="#FFFFFF" />
     <FontFamily x:Key="Theme.FontFamily">Segoe UI</FontFamily>

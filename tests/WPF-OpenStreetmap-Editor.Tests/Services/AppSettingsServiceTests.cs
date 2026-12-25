@@ -6,6 +6,22 @@ namespace WPF_OpenStreetmap_Editor.Tests.Services;
 
 public class AppSettingsServiceTests {
     [Fact]
+    public void HasAppearanceChanges_DetectsThemeAndLanguageSelections() {
+        var baseline = new AppSettings {
+            ThemeId = ThemeService.LightThemeId,
+            LanguageId = "en"
+        };
+        var changedTheme = baseline.Clone();
+        changedTheme.ThemeId = ThemeService.DarkThemeId;
+        var changedLanguage = baseline.Clone();
+        changedLanguage.LanguageId = "zh-Hans";
+
+        Assert.True(AppSettingsService.HasAppearanceChanges(baseline, changedTheme));
+        Assert.True(AppSettingsService.HasAppearanceChanges(baseline, changedLanguage));
+        Assert.False(AppSettingsService.HasAppearanceChanges(baseline, baseline.Clone()));
+    }
+
+    [Fact]
     public void Clone_PreservesThemeSelection() {
         var settings = new AppSettings { ThemeId = "community.high-contrast" };
 

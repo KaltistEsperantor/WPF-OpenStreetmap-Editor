@@ -433,6 +433,10 @@ public partial class MainWindow {
             _viewModel.MeasurementStatus = L.GetString("Main.Measure.PenHint");
             return;
         }
+        if (_editorMode == EditorMode.BuildBuilding) {
+            _viewModel.MeasurementStatus = L.GetString("Main.Measure.BuildingHint");
+            return;
+        }
         if (_editorMode == EditorMode.QuickSelect) {
             _viewModel.MeasurementStatus = L.GetString("Main.Status.QuickSelectHint");
             return;

@@ -33,7 +33,6 @@ public sealed class LocalizationServiceTests {
     [Fact]
     public void Languages_ContainsNewLocaleOptions() {
         var languageIds = LocalizationService.Instance.Languages.Select(static language => language.Id).ToArray();
-
         Assert.All(AddedLanguageIds, languageId => Assert.Contains(languageId, languageIds));
     }
 
@@ -93,6 +92,36 @@ public sealed class LocalizationServiceTests {
             var strings = ReadResourceStrings(languageId);
             foreach (var (key, value) in english) {
                 Assert.Equal(GetFormatPlaceholders(value), GetFormatPlaceholders(strings[key]));
+            }
+        }
+    }
+
+    [Fact]
+    public void ResourceDictionaries_ContainLocalizedTimeFeatureStrings() {
+        var keys = new[] {
+            "Notification.Rest.Title",
+            "Notification.Rest.Message",
+            "Notification.NewYear.Title",
+            "Notification.NewYear.Message",
+            "Seasonal.Christmas.Title",
+            "Seasonal.Christmas.Message",
+            "Seasonal.ChineseNewYear.Title",
+            "Seasonal.ChineseNewYear.Message",
+            "Settings.DebugRestReminder",
+            "Settings.DebugNewYearNotification",
+            "Settings.PreviewChristmas",
+            "Settings.PreviewChineseNewYear"
+        };
+        var english = ReadResourceStrings("en");
+
+        foreach (var languageId in new[] { "en", "zh-Hans", "zh-Hant", "ja", "de", "ru" }) {
+            var strings = ReadResourceStrings(languageId);
+            foreach (var key in keys) {
+                Assert.True(strings.TryGetValue(key, out var value), $"{languageId} is missing {key}");
+                Assert.False(string.IsNullOrWhiteSpace(value), $"{languageId} has an empty {key}");
+                if (languageId != "en") {
+                    Assert.NotEqual(english[key], value);
+                }
             }
         }
     }
@@ -170,6 +199,22 @@ public sealed class LocalizationServiceTests {
         foreach (var key in themeUiKeys) {
             Assert.True(strings.TryGetValue(key, out var value), $"Missing localized theme UI string '{key}' for {languageId}.");
             Assert.NotEqual(english[key], value);
+        }
+    }
+
+    [Fact]
+    public void StartupProgressStrings_AreLocalizedAcrossCompleteLanguages() {
+        var english = ReadResourceStrings("en");
+        var startupKeys = english.Keys
+            .Where(static key => key.StartsWith("Startup.Step.", StringComparison.Ordinal) || key == "Startup.ImageSource")
+            .ToArray();
+
+        Assert.NotEmpty(startupKeys);
+        foreach (var languageId in CompleteLanguageIds.Where(static id => id != "en")) {
+            var strings = ReadResourceStrings(languageId);
+            foreach (var key in startupKeys) {
+                Assert.NotEqual(english[key], strings[key]);
+            }
         }
     }
 

@@ -68,8 +68,8 @@ public sealed class StartupDiagnosticsService : IDisposable {
         results.Add(RunLocalStep(
             progress,
             "paths",
-            "初始化应用目录",
-            "准备缓存、设置与日志目录",
+            Localize("Startup.Step.Paths.Title"),
+            Localize("Startup.Step.Paths.Running"),
             0.04,
             0.14,
             EnsureAppDirectories));
@@ -77,8 +77,8 @@ public sealed class StartupDiagnosticsService : IDisposable {
         results.Add(RunLocalStep(
             progress,
             "hardware",
-            "检查硬件",
-            "读取处理器、系统与进程架构",
+            Localize("Startup.Step.Hardware.Title"),
+            Localize("Startup.Step.Hardware.Running"),
             0.16,
             0.28,
             CheckHardware));
@@ -86,8 +86,8 @@ public sealed class StartupDiagnosticsService : IDisposable {
         results.Add(RunLocalStep(
             progress,
             "memory",
-            "检查内存",
-            "读取物理内存并报告内存压力",
+            Localize("Startup.Step.Memory.Title"),
+            Localize("Startup.Step.Memory.Running"),
             0.30,
             0.43,
             CheckMemory));
@@ -95,8 +95,8 @@ public sealed class StartupDiagnosticsService : IDisposable {
         results.Add(RunLocalStep(
             progress,
             "disk",
-            "检查硬盘",
-            "确认应用所在磁盘可用空间",
+            Localize("Startup.Step.Disk.Title"),
+            Localize("Startup.Step.Disk.Running"),
             0.45,
             0.56,
             CheckDisk));
@@ -104,18 +104,24 @@ public sealed class StartupDiagnosticsService : IDisposable {
         results.AddRange(await ProbeTileSourcesAsync(progress, ct).ConfigureAwait(false));
         results.Add(await CheckForUpdatesAsync(progress, ct).ConfigureAwait(false));
 
-        Report(progress, "ready", "准备主界面", "启动检查完成", StartupCheckState.Passed, 1.0);
+        Report(
+            progress,
+            "ready",
+            Localize("Startup.Step.Ready.Title"),
+            Localize("Startup.Step.Ready.Detail"),
+            StartupCheckState.Passed,
+            1.0);
         Logger.Startup("启动诊断完成");
         return results;
     }
 
     public async Task<StartupCheckResult> ProbeTileSourceAsync(TileSourcePreset source, CancellationToken ct = default) {
         if (string.IsNullOrWhiteSpace(source.Source)) {
-            return new StartupCheckResult(GetTileStepId(source), source.Name, "URL 为空，已跳过", StartupCheckState.Skipped);
+            return new StartupCheckResult(GetTileStepId(source), source.Name, Localize("Startup.Step.Tiles.EmptyUrl"), StartupCheckState.Skipped);
         }
 
         if (RequiresAccessToken(source.Source) && string.IsNullOrWhiteSpace(source.AccessToken)) {
-            return new StartupCheckResult(GetTileStepId(source), source.Name, "需要访问令牌，已跳过连通性测试", StartupCheckState.Skipped);
+            return new StartupCheckResult(GetTileStepId(source), source.Name, Localize("Startup.Step.Tiles.TokenSkipped"), StartupCheckState.Skipped);
         }
 
         try {
@@ -132,7 +138,7 @@ public sealed class StartupDiagnosticsService : IDisposable {
             var tileY = tileCount / 2;
             var url = tileService.BuildTileUrl(zoom, tileX, tileY, source.AccessToken);
             if (string.IsNullOrWhiteSpace(url)) {
-                return new StartupCheckResult(GetTileStepId(source), source.Name, "无法生成探测瓦片 URL", StartupCheckState.Warning);
+                return new StartupCheckResult(GetTileStepId(source), source.Name, Localize("Startup.Step.Tiles.ProbeUrlFailed"), StartupCheckState.Warning);
             }
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -149,7 +155,7 @@ public sealed class StartupDiagnosticsService : IDisposable {
                     return new StartupCheckResult(
                         GetTileStepId(source),
                         source.Name,
-                        $"{host} 返回 {mediaType}，可能不是瓦片图像",
+                        FormatLocalized("Startup.Step.Tiles.NonImageResponse", host, mediaType),
                         StartupCheckState.Warning);
                 }
 
@@ -166,13 +172,13 @@ public sealed class StartupDiagnosticsService : IDisposable {
                 $"{host} HTTP {(int)response.StatusCode} {response.ReasonPhrase}",
                 StartupCheckState.Warning);
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-            return new StartupCheckResult(GetTileStepId(source), source.Name, "连接超时", StartupCheckState.Warning);
+            return new StartupCheckResult(GetTileStepId(source), source.Name, Localize("Startup.Step.Tiles.Timeout"), StartupCheckState.Warning);
         } catch (Exception unsafeException) {
             var ex = new InvalidOperationException(Logger.RedactSensitiveData(unsafeException.Message));
             return new StartupCheckResult(
                 GetTileStepId(source),
                 source.Name,
-                $"无法连接：{ex.Message}",
+                FormatLocalized("Startup.Step.Tiles.ConnectFailed", ex.Message),
                 StartupCheckState.Warning);
         }
     }
@@ -204,13 +210,20 @@ public sealed class StartupDiagnosticsService : IDisposable {
         IProgress<StartupProgressUpdate>? progress,
         CancellationToken ct) {
         var sources = _settings.TileSources.ToList();
+        var tilesTitle = Localize("Startup.Step.Tiles.Title");
         if (sources.Count == 0) {
-            var skipped = new StartupCheckResult("tiles", "测试瓦片层网络", "没有配置瓦片层", StartupCheckState.Skipped);
+            var skipped = new StartupCheckResult("tiles", tilesTitle, Localize("Startup.Step.Tiles.NoSources"), StartupCheckState.Skipped);
             Report(progress, skipped.StepId, skipped.Title, skipped.Detail, skipped.State, 0.94);
             return [skipped];
         }
 
-        Report(progress, "tiles", "测试瓦片层网络", $"准备测试 {sources.Count} 个瓦片层", StartupCheckState.Running, 0.58);
+        Report(
+            progress,
+            "tiles",
+            tilesTitle,
+            FormatLocalized("Startup.Step.Tiles.Preparing", sources.Count),
+            StartupCheckState.Running,
+            0.58);
 
         var results = new StartupCheckResult?[sources.Count];
         var completed = 0;
@@ -218,7 +231,7 @@ public sealed class StartupDiagnosticsService : IDisposable {
         var tasks = sources.Select(async (source, index) => {
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try {
-                Report(progress, GetTileStepId(source), source.Name, "正在测试连通性", StartupCheckState.Running, 0.60);
+                Report(progress, GetTileStepId(source), source.Name, Localize("Startup.Step.Tiles.Probing"), StartupCheckState.Running, 0.60);
                 var result = await ProbeTileSourceAsync(source, ct).ConfigureAwait(false);
                 results[index] = result;
                 var done = Interlocked.Increment(ref completed);
@@ -236,9 +249,9 @@ public sealed class StartupDiagnosticsService : IDisposable {
         var skippedCount = completedResults.Count(result => result.State == StartupCheckState.Skipped);
         var aggregateState = warningCount == 0 ? StartupCheckState.Passed : StartupCheckState.Warning;
         var detail = warningCount == 0
-            ? $"完成 {completedResults.Count} 个瓦片层测试"
-            : $"完成 {completedResults.Count} 个瓦片层测试，{warningCount} 个警告，{skippedCount} 个跳过";
-        var aggregate = new StartupCheckResult("tiles", "测试瓦片层网络", detail, aggregateState);
+            ? FormatLocalized("Startup.Step.Tiles.Completed", completedResults.Count)
+            : FormatLocalized("Startup.Step.Tiles.CompletedWithIssues", completedResults.Count, warningCount, skippedCount);
+        var aggregate = new StartupCheckResult("tiles", tilesTitle, detail, aggregateState);
         Report(progress, aggregate.StepId, aggregate.Title, aggregate.Detail, aggregate.State, 0.94);
 
         return [aggregate, .. completedResults];
@@ -248,9 +261,9 @@ public sealed class StartupDiagnosticsService : IDisposable {
         IProgress<StartupProgressUpdate>? progress,
         CancellationToken ct) {
         const string stepId = "updates";
-        const string title = "检查更新";
+        var title = Localize("Startup.Step.Updates.Title");
 
-        Report(progress, stepId, title, "正在连接 GitHub Releases", StartupCheckState.Running, 0.95);
+        Report(progress, stepId, title, Localize("Startup.Step.Updates.Running"), StartupCheckState.Running, 0.95);
         using var updates = new AppUpdateService(_http);
         LastUpdateCheckResult = await updates.CheckCurrentAssemblyAsync(ct).ConfigureAwait(false);
 
@@ -293,47 +306,64 @@ public sealed class StartupDiagnosticsService : IDisposable {
         File.WriteAllText(probePath, "ok");
         File.Delete(probePath);
 
-        return new StartupCheckResult("paths", "初始化应用目录", $"日志：{AppPaths.StartupLogFile}", StartupCheckState.Passed);
+        return new StartupCheckResult(
+            "paths",
+            Localize("Startup.Step.Paths.Title"),
+            FormatLocalized("Startup.Step.Paths.Detail", AppPaths.StartupLogFile),
+            StartupCheckState.Passed);
     }
 
     private static StartupCheckResult CheckHardware() {
         var os = RuntimeInformation.OSDescription.Trim();
-        var detail = $"{Environment.ProcessorCount} 逻辑处理器，{RuntimeInformation.ProcessArchitecture}，{os}";
-        return new StartupCheckResult("hardware", "检查硬件", detail, StartupCheckState.Passed);
+        var detail = FormatLocalized(
+            "Startup.Step.Hardware.Detail",
+            Environment.ProcessorCount,
+            RuntimeInformation.ProcessArchitecture,
+            os);
+        return new StartupCheckResult("hardware", Localize("Startup.Step.Hardware.Title"), detail, StartupCheckState.Passed);
     }
 
     private static StartupCheckResult CheckMemory() {
+        var title = Localize("Startup.Step.Memory.Title");
         var memory = GetMemorySnapshot();
         if (memory.TotalBytes == 0) {
-            return new StartupCheckResult("memory", "检查内存", "无法读取物理内存状态", StartupCheckState.Warning);
+            return new StartupCheckResult("memory", title, Localize("Startup.Step.Memory.Unavailable"), StartupCheckState.Warning);
         }
 
         var isLow = IsMemoryLow(memory.TotalBytes, memory.AvailableBytes);
-        var load = memory.MemoryLoad is null ? "" : $"，负载 {memory.MemoryLoad}%";
-        var detail = $"可用 {FormatBytes(memory.AvailableBytes)} / 总计 {FormatBytes(memory.TotalBytes)}{load}";
+        var available = FormatBytes(memory.AvailableBytes);
+        var total = FormatBytes(memory.TotalBytes);
+        var detail = memory.MemoryLoad is null
+            ? FormatLocalized("Startup.Step.Memory.Detail", available, total)
+            : FormatLocalized("Startup.Step.Memory.DetailWithLoad", available, total, memory.MemoryLoad.Value);
         return new StartupCheckResult(
             "memory",
-            "检查内存",
+            title,
             detail,
             isLow ? StartupCheckState.Warning : StartupCheckState.Passed);
     }
 
     private static StartupCheckResult CheckDisk() {
+        var title = Localize("Startup.Step.Disk.Title");
         var root = Path.GetPathRoot(AppPaths.DataDirectory);
         if (string.IsNullOrWhiteSpace(root)) {
-            return new StartupCheckResult("disk", "检查硬盘", "无法确定应用所在磁盘", StartupCheckState.Warning);
+            return new StartupCheckResult("disk", title, Localize("Startup.Step.Disk.UnknownDrive"), StartupCheckState.Warning);
         }
 
         var drive = new DriveInfo(root);
         if (!drive.IsReady) {
-            return new StartupCheckResult("disk", "检查硬盘", $"{root} 未就绪", StartupCheckState.Failed);
+            return new StartupCheckResult("disk", title, FormatLocalized("Startup.Step.Disk.NotReady", root), StartupCheckState.Failed);
         }
 
         var isLow = IsDiskLow(drive.TotalSize, drive.AvailableFreeSpace);
-        var detail = $"{root} 可用 {FormatBytes((ulong)drive.AvailableFreeSpace)} / 总计 {FormatBytes((ulong)drive.TotalSize)}";
+        var detail = FormatLocalized(
+            "Startup.Step.Disk.Detail",
+            root,
+            FormatBytes((ulong)drive.AvailableFreeSpace),
+            FormatBytes((ulong)drive.TotalSize));
         return new StartupCheckResult(
             "disk",
-            "检查硬盘",
+            title,
             detail,
             isLow ? StartupCheckState.Warning : StartupCheckState.Passed);
     }
@@ -395,10 +425,18 @@ public sealed class StartupDiagnosticsService : IDisposable {
         }
     }
 
+    private static string Localize(string key) {
+        return LocalizationService.Instance.GetString(key);
+    }
+
+    private static string FormatLocalized(string key, params object?[] args) {
+        return LocalizationService.Instance.Format(key, args);
+    }
+
     private static string GetHost(string url) {
         return Uri.TryCreate(RedactSensitiveQueryValues(url), UriKind.Absolute, out var uri)
             ? uri.Host
-            : "未知主机";
+            : Localize("Startup.Step.Tiles.UnknownHost");
     }
 
     private static string RedactSensitiveQueryValues(string url) {

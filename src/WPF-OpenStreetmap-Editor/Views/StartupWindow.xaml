@@ -98,7 +98,7 @@
                         VerticalAlignment="Bottom"
                         Background="{DynamicResource Theme.ImageOverlayBrush}"
                         Padding="10,5">
-                    <TextBlock Text="Source: Esri World Imagery"
+                    <TextBlock Text="{services:Loc Startup.ImageSource}"
                                FontSize="10"
                                Foreground="{DynamicResource Theme.ImageOverlayTextBrush}" />
                 </Border>
